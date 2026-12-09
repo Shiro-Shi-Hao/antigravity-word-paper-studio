@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <!-- 文档主体（保留约 10% 边距） -->
+  <rect x="18" y="14" width="76" height="96" rx="14" fill="url(#bg)"/>
+  <!-- W 标志 -->
+  <path d="M33 44 L41 78 L49 54 L57 78 L65 44" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 底部横线 -->
+  <rect x="33" y="90" width="42" height="5" rx="2.5" fill="rgba(255,255,255,0.75)"/>
+  <!-- 右下角 AI 修订徽章 -->
+  <circle cx="92" cy="88" r="22" fill="url(#spark)" stroke="#FFFFFF" stroke-width="4"/>
+  <path d="M92 75 L95.5 84.5 L105 88 L95.5 91.5 L92 101 L88.5 91.5 L79 88 L88.5 84.5 Z" fill="#FFFFFF"/>
+</svg>

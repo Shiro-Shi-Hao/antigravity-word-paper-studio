@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Word 文档卡片</title>
+  <style>
+    :root {
+      --bg-1: var(--color-background-primary, #ffffff);
+      --bg-2: var(--color-background-secondary, #f6f8fa);
+      --bg-3: var(--color-background-tertiary, #ebeff4);
+      --fg-1: var(--color-text-primary, #1b1f23);
+      --fg-2: var(--color-text-secondary, #57606a);
+      --fg-3: var(--color-text-tertiary, #8c959f);
+      --bd-1: var(--color-border-primary, rgba(128, 138, 150, 0.26));
+      --bd-2: var(--color-border-secondary, rgba(128, 138, 150, 0.14));
+      --accent: var(--color-text-info, #2563eb);
+      --accent-bg: var(--color-background-info, rgba(37, 99, 235, 0.1));
+      --success: var(--color-text-success, #1a7f37);
+      --success-bg: var(--color-background-success, rgba(26, 127, 55, 0.13));
+      --warn: var(--color-text-warning, #9a6700);
+      --warn-bg: var(--color-background-warning, rgba(154, 103, 0, 0.12));
+      --danger: var(--color-text-danger, #cf222e);
+      --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--fg-1);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .wrap {
+      padding: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--fg-2);
+      padding: 0 2px;
+    }
+    .group-title { font-weight: 600; color: var(--fg-1); }
+
+    .doc-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--bg-2);
+      border: 1px solid var(--bd-1);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+      user-select: none;
+    }
+    .doc-card:hover {
+      border-color: var(--accent);
+      background: var(--bg-1);
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+    }
+    .doc-card.opened {
+      border-color: var(--success);
+    }
+    .doc-card.error-card {
+      cursor: default;
+      opacity: 0.78;
+    }
+
+    .w-badge {
+      flex: 0 0 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: -0.5px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .doc-main {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .doc-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .doc-name {
+      font-weight: 650;
+      font-size: 13.5px;
+      color: var(--fg-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .doc-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--fg-2);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 6px;
+      border-radius: 99px;
+      background: var(--bg-3);
+      color: var(--fg-2);
+      font-size: 11px;
+    }
+    .pill.rev { background: var(--success-bg); color: var(--success); }
+    .pill.cmt { background: var(--warn-bg); color: var(--warn); }
+    .pill.hl { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+
+    .doc-path {
+      margin-top: 2px;
+      font-size: 10.5px;
+      color: var(--fg-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-actions {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .open-btn {
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter 0.15s, background 0.15s, border-color 0.15s;
+    }
+    .open-btn:hover { filter: brightness(1.08); }
+    .open-btn.done {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .open-btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .force-btn {
+      border: 1px solid var(--bd-1);
+      background: var(--bg-1);
+      color: var(--fg-2);
+      border-radius: 7px;
+      padding: 5px 7px;
+      font-size: 11.5px;
+      cursor: pointer;
+      display: none;
+    }
+    .force-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .doc-card.opened .force-btn { display: inline-flex; }
+
+    .note-bar {
+      font-size: 11.5px;
+      color: var(--fg-2);
+      padding: 2px 4px 0;
+    }
+    .loading {
+      padding: 12px;
+      font-size: 12px;
+      color: var(--fg-2);
+      background: var(--bg-2);
+      border: 1px solid var(--bd-1);
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="root">
+    <div class="loading">正在准备 Word 文档卡片...</div>
+  </div>
+
+  <script type="module">
+    /*__MCP_EXT_APPS_SDK__*/
+  </script>
+  <script type="module">
+    const { App, applyDocumentTheme, applyHostStyleVariables } = window.__MCP_APPS__;
+    const app = new App({ name: "word-paper-card", version: "1.0.0" }, {});
+
+    const root = document.getElementById("root");
+    let canMessage = false;
+    let currentData = null;
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtSize(bytes) {
+      if (!bytes && bytes !== 0) return "";
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / 1048576).toFixed(2) + " MB";
+    }
+
+    async function openInSidePane(doc, btnEl, cardEl, forceInvokePane = false) {
+      if (!doc || doc.error) return;
+      btnEl.disabled = true;
+      btnEl.textContent = "打开中...";
+      try {
+        const res = await app.callServerTool({
+          name: "app_request_open_doc",
+          arguments: {
+            path: doc.path,
+            highlight_paragraphs: doc.highlightParagraphs || [],
+            status_note: `已从对话打开：${doc.fileName}`,
+          },
+        });
+        if (res?.isError) {
+          throw new Error(res?.structuredContent?.error || "无法打开文件");
+        }
+        const sc = res?.structuredContent || {};
+        if (sc.paneAlive && !forceInvokePane) {
+          // 侧边栏当前可见：已通过心跳总线零延迟直接切换！
+          cardEl.classList.add("opened");
+          btnEl.classList.add("done");
+          btnEl.textContent = "✓ 已在侧边栏打开";
+          btnEl.disabled = false;
+          return;
+        }
+
+        // 侧边栏未开启或被遮挡：通过主对话立即触发 open_word_doc 拉起侧边栏
+        if (canMessage) {
+          const hl = (doc.highlightParagraphs || []).length
+            ? `，并高亮段落 ${JSON.stringify(doc.highlightParagraphs)}`
+            : "";
+          await app.sendMessage({
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `[Word侧边栏打开] 请直接调用 open_word_doc 在侧边栏打开文档：\`${doc.path}\`${hl}`,
+              },
+            ],
+          });
+          cardEl.classList.add("opened");
+          btnEl.classList.add("done");
+          btnEl.textContent = "✓ 正在唤起侧边栏";
+        } else {
+          btnEl.textContent = "请在右侧 + → Word 论文 打开";
+        }
+      } catch (err) {
+        btnEl.textContent = "打开失败";
+        btnEl.title = err.message || String(err);
+      } finally {
+        setTimeout(() => {
+          btnEl.disabled = false;
+        }, 500);
+      }
+    }
+
+    function render(data) {
+      currentData = data;
+      const docs = data?.docs || [];
+      if (!docs.length) {
+        root.innerHTML = `<div class="loading">未找到可显示的 Word (.docx) 文档。</div>`;
+        return;
+      }
+
+      root.innerHTML = "";
+      if (data.title || docs.length > 1) {
+        const head = document.createElement("div");
+        head.className = "group-head";
+        head.innerHTML = `<span class="group-title">${esc(data.title || `共 ${docs.length} 篇 Word 文档`)}</span><span>点击任意文档在侧边栏打开</span>`;
+        root.appendChild(head);
+      }
+
+      for (const doc of docs) {
+        const card = document.createElement("div");
+        card.className = "doc-card" + (doc.error ? " error-card" : "");
+
+        const st = doc.stats || {};
+        const badges = [];
+        if (st.estimatedWords !== undefined) badges.push(`<span class="pill">约 ${st.estimatedWords} 字</span>`);
+        if (st.paragraphCount !== undefined) badges.push(`<span class="pill">${st.paragraphCount} 段</span>`);
+        if (st.revisionParagraphCount > 0) badges.push(`<span class="pill rev">${st.revisionParagraphCount} 修订</span>`);
+        if (st.commentCount > 0) badges.push(`<span class="pill cmt">${st.commentCount} 批注</span>`);
+        if ((doc.highlightParagraphs || []).length > 0) {
+          const hlTxt = doc.highlightParagraphs.slice(0, 4).map((i) => "#" + i).join(",");
+          badges.push(`<span class="pill hl">定位 ${esc(hlTxt)}</span>`);
+        }
+        if (doc.fileSize) badges.push(`<span>${fmtSize(doc.fileSize)}</span>`);
+        if (doc.modifiedAt) badges.push(`<span>${esc(doc.modifiedAt)}</span>`);
+
+        card.innerHTML = `
+          <div class="w-badge">W</div>
+          <div class="doc-main">
+            <div class="doc-name-row">
+              <div class="doc-name" title="${esc(doc.fileName)}">${esc(doc.fileName)}</div>
+            </div>
+            <div class="doc-meta">${doc.error ? `<span style="color:var(--danger);">${esc(doc.error)}</span>` : badges.join("")}</div>
+            <div class="doc-path" title="${esc(doc.path)}">${esc(doc.path)}</div>
+          </div>
+          <div class="card-actions"></div>
+        `;
+
+        if (!doc.error) {
+          const actions = card.querySelector(".card-actions");
+          const openBtn = document.createElement("button");
+          openBtn.className = "open-btn";
+          openBtn.textContent = "侧边栏打开 →";
+
+          const forceBtn = document.createElement("button");
+          forceBtn.className = "force-btn";
+          forceBtn.textContent = "↗";
+          forceBtn.title = "如果侧边栏被折叠或切到其他标签，点击强制拉起";
+
+          openBtn.onclick = (e) => {
+            e.stopPropagation();
+            openInSidePane(doc, openBtn, card, false);
+          };
+          forceBtn.onclick = (e) => {
+            e.stopPropagation();
+            openInSidePane(doc, openBtn, card, true);
+          };
+          card.onclick = () => openInSidePane(doc, openBtn, card, false);
+
+          actions.appendChild(openBtn);
+          actions.appendChild(forceBtn);
+        }
+
+        root.appendChild(card);
+      }
+
+      if (data.note) {
+        const note = document.createElement("div");
+        note.className = "note-bar";
+        note.textContent = data.note;
+        root.appendChild(note);
+      }
+    }
+
+    function applyCtx(ctx) {
+      if (!ctx) return;
+      if (ctx.theme) applyDocumentTheme(ctx.theme);
+      if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+    }
+
+    app.onhostcontextchanged = (ctx) => applyCtx(ctx);
+    app.ontoolinput = () => {
+      root.innerHTML = `<div class="loading">正在解析 Word 文档信息...</div>`;
+    };
+    app.ontoolresult = (result) => {
+      render(result?.structuredContent || {});
+    };
+
+    await app.connect();
+    applyCtx(app.getHostContext());
+    const caps = app.getHostCapabilities() || {};
+    canMessage = Boolean(caps.message);
+  </script>
+</body>
+</html>

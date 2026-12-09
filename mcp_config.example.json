@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "word_studio": {
+      "command": "<INSTALL_DIR>/.venv/Scripts/python.exe",
+      "args": [
+        "${PLUGIN_ROOT}/server/main.py",
+        "--data-dir",
+        "${PLUGIN_DATA}"
+      ],
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}

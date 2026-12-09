@@ -1,0 +1,18 @@
+{
+  "name": "word-paper-studio",
+  "displayName": "Word 论文伴侣",
+  "version": "1.3.0",
+  "description": "在 Antigravity 侧边栏直接打开并预览本地 Word (.docx) 论文（含图文表），支持主对话文档卡片一键直开、选段发送给 AI 润色/降重/附加为上下文，以及直接替换与 Word 原生修订痕迹/批注双模式无损写回。",
+  "author": {
+    "name": "Shiro-Shi-Hao",
+    "url": "https://github.com/Shiro-Shi-Hao"
+  },
+  "homepage": "https://github.com/Shiro-Shi-Hao/antigravity-word-paper-studio",
+  "repository": "https://github.com/Shiro-Shi-Hao/antigravity-word-paper-studio",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "在侧边栏打开我的 Word 论文并分析章节结构与字数",
+    "用 Word 修订痕迹模式帮我润色选中的论文段落",
+    "审阅这篇论文的摘要与引言，并直接写入 Word 原生批注"
+  ]
+}
