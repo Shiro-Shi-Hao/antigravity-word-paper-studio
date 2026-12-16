@@ -24,7 +24,7 @@ if str(SERVER_DIR) not in sys.path:
 from docx_engine import WordStudioEngine  # noqa: E402
 
 APP_URI = "ui://word-paper-studio/app-v140.html"
-CARD_URI = "ui://word-paper-studio/card.html"
+CARD_URI = "ui://word-paper-studio/card-v141.html"
 
 PANE_META = {
     "ui": {"resourceUri": APP_URI},
@@ -155,11 +155,20 @@ def create_server(data_dir: str) -> MCPServer:
     @mcp.resource(
         CARD_URI,
         name="Word 论文对话文档卡片",
-        description="嵌入主对话的可点击 Word 文档卡片，点击即在侧边栏打开对应论文",
+        description="嵌入主对话的可点击 Word 文档卡片，支持侧边栏零消息秒切或原地速览",
         mime_type="text/html;profile=mcp-app",
         meta={"ui": {"prefersBorder": False}},
     )
     def card_html_resource() -> str:
+        return _build_card_html()
+
+    @mcp.resource(
+        "ui://word-paper-studio/card.html",
+        name="Word 论文对话文档卡片 (兼容别名)",
+        mime_type="text/html;profile=mcp-app",
+        meta={"ui": {"prefersBorder": False}},
+    )
+    def _legacy_card_html_resource() -> str:
         return _build_card_html()
 
     # ==================== 主对话内联文档卡片（点击直开侧边栏） ====================

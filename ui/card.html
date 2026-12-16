@@ -21,6 +21,7 @@
       --warn: var(--color-text-warning, #9a6700);
       --warn-bg: var(--color-background-warning, rgba(154, 103, 0, 0.12));
       --danger: var(--color-text-danger, #cf222e);
+      --danger-bg: var(--color-background-danger, rgba(207, 34, 46, 0.12));
       --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
     }
 
@@ -32,7 +33,7 @@
       color: var(--fg-1);
       font-family: var(--font);
       font-size: 13px;
-      line-height: 1.45;
+      line-height: 1.5;
     }
 
     .wrap {
@@ -52,25 +53,28 @@
     }
     .group-title { font-weight: 600; color: var(--fg-1); }
 
+    .card-shell {
+      border-radius: 10px;
+      background: var(--bg-2);
+      border: 1px solid var(--bd-1);
+      overflow: hidden;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .card-shell:hover {
+      border-color: var(--accent);
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
+    }
+    .card-shell.opened {
+      border-color: var(--success);
+    }
+
     .doc-card {
       display: flex;
       align-items: center;
       gap: 10px;
       padding: 9px 11px;
-      border-radius: 10px;
-      background: var(--bg-2);
-      border: 1px solid var(--bd-1);
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
       user-select: none;
-    }
-    .doc-card:hover {
-      border-color: var(--accent);
-      background: var(--bg-1);
-      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08);
-    }
-    .doc-card.opened {
-      border-color: var(--success);
     }
     .doc-card.error-card {
       cursor: default;
@@ -95,11 +99,6 @@
     .doc-main {
       flex: 1 1 auto;
       min-width: 0;
-    }
-    .doc-name-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
     }
     .doc-name {
       font-weight: 650;
@@ -165,20 +164,88 @@
       border-color: var(--success);
       color: var(--success);
     }
+    .open-btn.secondary {
+      background: var(--bg-1);
+      border-color: var(--bd-1);
+      color: var(--fg-1);
+    }
+    .open-btn.secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
     .open-btn:disabled { opacity: 0.6; cursor: wait; }
 
-    .force-btn {
+    /* 原地展开速览抽屉（零消息、不打扰对话） */
+    .inline-preview {
+      display: none;
+      border-top: 1px solid var(--bd-1);
+      background: var(--bg-1);
+    }
+    .inline-preview.open { display: block; }
+    .preview-tip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 11px;
+      background: var(--accent-bg);
+      color: var(--accent);
+      font-size: 11.5px;
+      border-bottom: 1px solid var(--bd-2);
+    }
+    .preview-close {
       border: 1px solid var(--bd-1);
       background: var(--bg-1);
       color: var(--fg-2);
-      border-radius: 7px;
-      padding: 5px 7px;
-      font-size: 11.5px;
+      border-radius: 5px;
+      padding: 1px 7px;
+      font-size: 11px;
       cursor: pointer;
-      display: none;
+      flex: 0 0 auto;
     }
-    .force-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .doc-card.opened .force-btn { display: inline-flex; }
+    .preview-close:hover { color: var(--fg-1); border-color: var(--accent); }
+    .preview-body {
+      max-height: 440px;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pv-para {
+      display: flex;
+      gap: 7px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+    .pv-para.hl {
+      background: var(--success-bg);
+    }
+    .pv-num {
+      flex: 0 0 32px;
+      text-align: right;
+      font-size: 10.5px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      color: var(--fg-3);
+      padding-top: 2px;
+      user-select: none;
+    }
+    .pv-txt { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }
+    .pv-txt.h1 { font-size: 14.5px; font-weight: 700; }
+    .pv-txt.h2 { font-size: 13.5px; font-weight: 700; }
+    .pv-txt.h3 { font-size: 13px; font-weight: 600; }
+    .seg-del { background: var(--danger-bg); color: var(--danger); text-decoration: line-through; padding: 0 2px; border-radius: 3px; }
+    .seg-ins { background: var(--success-bg); color: var(--success); text-decoration: underline; padding: 0 2px; border-radius: 3px; }
+    .pv-cmt {
+      margin-top: 4px;
+      padding: 3px 7px;
+      border-left: 3px solid var(--warn);
+      background: var(--warn-bg);
+      border-radius: 0 4px 4px 0;
+      font-size: 11.5px;
+    }
 
     .note-bar {
       font-size: 11.5px;
@@ -205,11 +272,9 @@
   </script>
   <script type="module">
     const { App, applyDocumentTheme, applyHostStyleVariables } = window.__MCP_APPS__;
-    const app = new App({ name: "word-paper-card", version: "1.0.0" }, {});
+    const app = new App({ name: "word-paper-card", version: "1.4.1" }, {});
 
     const root = document.getElementById("root");
-    let canMessage = false;
-    let currentData = null;
 
     function esc(s) {
       return String(s ?? "")
@@ -226,64 +291,138 @@
       return (bytes / 1048576).toFixed(2) + " MB";
     }
 
-    async function openInSidePane(doc, btnEl, cardEl, forceInvokePane = false) {
+    function renderSegs(segs) {
+      return segs
+        .map((s) => {
+          const t = esc(s.text);
+          if (s.type === "del") return `<span class="seg-del">${t}</span>`;
+          if (s.type === "ins") return `<span class="seg-ins">${t}</span>`;
+          return t;
+        })
+        .join("");
+    }
+
+    async function loadInlinePreview(doc, previewWrap, previewBody) {
+      previewWrap.classList.add("open");
+      previewBody.innerHTML = `<div style="color:var(--fg-2);font-size:12px;">正在加载文档内容...</div>`;
+      try {
+        const res = await app.callServerTool({
+          name: "app_load_doc",
+          arguments: { path: doc.path },
+        });
+        if (res?.isError) {
+          throw new Error(res?.structuredContent?.error || "加载失败");
+        }
+        const full = res?.structuredContent || {};
+        const blocks = full.blocks || [];
+        const hlSet = new Set(doc.highlightParagraphs || []);
+        const frag = document.createDocumentFragment();
+        let shown = 0;
+
+        for (const b of blocks) {
+          if (b.kind === "paragraph") {
+            const hasTxt = Boolean((b.text || "").trim());
+            const hasCmt = (b.comments || []).length > 0;
+            const hasImg = (b.images || []).length > 0;
+            if (!hasTxt && !hasCmt && !hasImg && !b.hasRevisions) continue;
+
+            const row = document.createElement("div");
+            row.className = "pv-para" + (hlSet.has(b.paraIndex) ? " hl" : "");
+            const num = document.createElement("div");
+            num.className = "pv-num";
+            num.textContent = "#" + b.paraIndex;
+            const txt = document.createElement("div");
+            txt.className = "pv-txt" + (b.headingLevel >= 1 && b.headingLevel <= 3 ? ` h${b.headingLevel}` : "");
+            if (b.hasRevisions && b.segments?.length) {
+              txt.innerHTML = renderSegs(b.segments);
+            } else if (hasTxt) {
+              txt.textContent = b.text;
+            } else if (hasImg) {
+              txt.innerHTML = `<span style="color:var(--fg-3);font-size:11.5px;">[插图 ×${b.images.length}，在右侧「Word 论文」侧边栏查看高清原图]</span>`;
+            }
+
+            if (hasCmt) {
+              for (const c of b.comments) {
+                const cm = document.createElement("div");
+                cm.className = "pv-cmt";
+                cm.textContent = `💬 ${c.author || "审阅者"}：${c.text}`;
+                txt.appendChild(cm);
+              }
+            }
+            row.appendChild(num);
+            row.appendChild(txt);
+            frag.appendChild(row);
+            shown++;
+            if (shown >= 80) {
+              const more = document.createElement("div");
+              more.style.cssText = "text-align:center;font-size:11.5px;color:var(--fg-3);padding:8px;";
+              more.textContent = `已预览前 ${shown} 段，点击右上角「+ → Word 论文」在侧边栏浏览全文、插图并交互改稿。`;
+              frag.appendChild(more);
+              break;
+            }
+          }
+        }
+        previewBody.innerHTML = "";
+        if (shown === 0) {
+          previewBody.innerHTML = `<div style="color:var(--fg-3);font-size:12px;">文档暂无正文内容。</div>`;
+        } else {
+          previewBody.appendChild(frag);
+        }
+      } catch (err) {
+        previewBody.innerHTML = `<div style="color:var(--danger);font-size:12px;">加载失败：${esc(err.message)}</div>`;
+      }
+    }
+
+    async function handleCardClick(doc, btnEl, shellEl, previewWrap, previewBody) {
       if (!doc || doc.error) return;
       btnEl.disabled = true;
       btnEl.textContent = "打开中...";
       try {
+        // 永远不发送多余聊天消息：
+        // 1) 若侧边栏当前已打开可见 -> 0 延迟直接切换侧边栏到该文档
+        // 2) 若侧边栏尚未打开 -> 设为默认文档并原地展开速览，同时提示一键打开右侧边栏
         const res = await app.callServerTool({
           name: "app_request_open_doc",
           arguments: {
             path: doc.path,
             highlight_paragraphs: doc.highlightParagraphs || [],
-            status_note: `已从对话打开：${doc.fileName}`,
+            status_note: `已从对话切换至：${doc.fileName}`,
           },
         });
         if (res?.isError) {
           throw new Error(res?.structuredContent?.error || "无法打开文件");
         }
         const sc = res?.structuredContent || {};
-        if (sc.paneAlive && !forceInvokePane) {
-          // 侧边栏当前可见：已通过心跳总线零延迟直接切换！
-          cardEl.classList.add("opened");
+        if (sc.paneAlive) {
+          shellEl.classList.add("opened");
+          btnEl.classList.remove("secondary");
           btnEl.classList.add("done");
           btnEl.textContent = "✓ 已在侧边栏打开";
           btnEl.disabled = false;
           return;
         }
 
-        // 侧边栏未开启或被遮挡：通过主对话立即触发 open_word_doc 拉起侧边栏
-        if (canMessage) {
-          const hl = (doc.highlightParagraphs || []).length
-            ? `，并高亮段落 ${JSON.stringify(doc.highlightParagraphs)}`
-            : "";
-          await app.sendMessage({
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: `[Word侧边栏打开] 请直接调用 open_word_doc 在侧边栏打开文档：\`${doc.path}\`${hl}`,
-              },
-            ],
-          });
-          cardEl.classList.add("opened");
-          btnEl.classList.add("done");
-          btnEl.textContent = "✓ 正在唤起侧边栏";
+        // 侧边栏当前未打开：原地展开速览，不向对话发送任何文字
+        if (previewWrap.classList.contains("open")) {
+          previewWrap.classList.remove("open");
+          btnEl.classList.remove("done", "secondary");
+          btnEl.textContent = "打开预览";
         } else {
-          btnEl.textContent = "请在右侧 + → Word 论文 打开";
+          shellEl.classList.add("opened");
+          btnEl.classList.remove("done");
+          btnEl.classList.add("secondary");
+          btnEl.textContent = "收起速览";
+          await loadInlinePreview(doc, previewWrap, previewBody);
         }
       } catch (err) {
         btnEl.textContent = "打开失败";
         btnEl.title = err.message || String(err);
       } finally {
-        setTimeout(() => {
-          btnEl.disabled = false;
-        }, 500);
+        btnEl.disabled = false;
       }
     }
 
     function render(data) {
-      currentData = data;
       const docs = data?.docs || [];
       if (!docs.length) {
         root.innerHTML = `<div class="loading">未找到可显示的 Word (.docx) 文档。</div>`;
@@ -294,11 +433,14 @@
       if (data.title || docs.length > 1) {
         const head = document.createElement("div");
         head.className = "group-head";
-        head.innerHTML = `<span class="group-title">${esc(data.title || `共 ${docs.length} 篇 Word 文档`)}</span><span>点击任意文档在侧边栏打开</span>`;
+        head.innerHTML = `<span class="group-title">${esc(data.title || `共 ${docs.length} 篇 Word 文档`)}</span><span>点击即在侧边栏切换或原地速览</span>`;
         root.appendChild(head);
       }
 
       for (const doc of docs) {
+        const shell = document.createElement("div");
+        shell.className = "card-shell";
+
         const card = document.createElement("div");
         card.className = "doc-card" + (doc.error ? " error-card" : "");
 
@@ -306,6 +448,7 @@
         const badges = [];
         if (st.estimatedWords !== undefined) badges.push(`<span class="pill">约 ${st.estimatedWords} 字</span>`);
         if (st.paragraphCount !== undefined) badges.push(`<span class="pill">${st.paragraphCount} 段</span>`);
+        if (st.imageCount > 0) badges.push(`<span class="pill">${st.imageCount} 图</span>`);
         if (st.revisionParagraphCount > 0) badges.push(`<span class="pill rev">${st.revisionParagraphCount} 修订</span>`);
         if (st.commentCount > 0) badges.push(`<span class="pill cmt">${st.commentCount} 批注</span>`);
         if ((doc.highlightParagraphs || []).length > 0) {
@@ -318,41 +461,49 @@
         card.innerHTML = `
           <div class="w-badge">W</div>
           <div class="doc-main">
-            <div class="doc-name-row">
-              <div class="doc-name" title="${esc(doc.fileName)}">${esc(doc.fileName)}</div>
-            </div>
+            <div class="doc-name" title="${esc(doc.fileName)}">${esc(doc.fileName)}</div>
             <div class="doc-meta">${doc.error ? `<span style="color:var(--danger);">${esc(doc.error)}</span>` : badges.join("")}</div>
             <div class="doc-path" title="${esc(doc.path)}">${esc(doc.path)}</div>
           </div>
           <div class="card-actions"></div>
         `;
 
+        const previewWrap = document.createElement("div");
+        previewWrap.className = "inline-preview";
+        previewWrap.innerHTML = `
+          <div class="preview-tip">
+            <span>已锁定为当前文档 · 点右上角 <strong>+ → Word 论文</strong>（或上方工具条 ↗）可在侧边栏完整查看图文并交互改稿</span>
+            <button class="preview-close">收起</button>
+          </div>
+          <div class="preview-body"></div>
+        `;
+        const previewBody = previewWrap.querySelector(".preview-body");
+        const closePreviewBtn = previewWrap.querySelector(".preview-close");
+
         if (!doc.error) {
           const actions = card.querySelector(".card-actions");
           const openBtn = document.createElement("button");
           openBtn.className = "open-btn";
-          openBtn.textContent = "侧边栏打开 →";
+          openBtn.textContent = data.paneAlive ? "侧边栏打开 →" : "打开预览";
 
-          const forceBtn = document.createElement("button");
-          forceBtn.className = "force-btn";
-          forceBtn.textContent = "↗";
-          forceBtn.title = "如果侧边栏被折叠或切到其他标签，点击强制拉起";
-
+          closePreviewBtn.onclick = (e) => {
+            e.stopPropagation();
+            previewWrap.classList.remove("open");
+            openBtn.classList.remove("done", "secondary");
+            openBtn.textContent = "打开预览";
+          };
           openBtn.onclick = (e) => {
             e.stopPropagation();
-            openInSidePane(doc, openBtn, card, false);
+            handleCardClick(doc, openBtn, shell, previewWrap, previewBody);
           };
-          forceBtn.onclick = (e) => {
-            e.stopPropagation();
-            openInSidePane(doc, openBtn, card, true);
-          };
-          card.onclick = () => openInSidePane(doc, openBtn, card, false);
+          card.onclick = () => handleCardClick(doc, openBtn, shell, previewWrap, previewBody);
 
           actions.appendChild(openBtn);
-          actions.appendChild(forceBtn);
         }
 
-        root.appendChild(card);
+        shell.appendChild(card);
+        shell.appendChild(previewWrap);
+        root.appendChild(shell);
       }
 
       if (data.note) {
@@ -379,8 +530,6 @@
 
     await app.connect();
     applyCtx(app.getHostContext());
-    const caps = app.getHostCapabilities() || {};
-    canMessage = Boolean(caps.message);
   </script>
 </body>
 </html>
