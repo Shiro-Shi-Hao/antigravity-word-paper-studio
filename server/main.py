@@ -138,6 +138,20 @@ def create_server(data_dir: str) -> MCPServer:
     def app_html_resource() -> str:
         return _build_app_html()
 
+    # 兼容历史版本会话缓存的旧 URI，确保旧对话点击卡片或调用 open_word_doc 永远正常加载新版界面
+    for _legacy_uri in (
+        "ui://word-paper-studio/app.html",
+        "ui://word-paper-studio/app-v131.html",
+    ):
+        @mcp.resource(
+            _legacy_uri,
+            name="Word 论文侧边栏应用 (兼容别名)",
+            mime_type="text/html;profile=mcp-app",
+            meta={"ui": {"prefersBorder": False}},
+        )
+        def _legacy_app_html_resource() -> str:
+            return _build_app_html()
+
     @mcp.resource(
         CARD_URI,
         name="Word 论文对话文档卡片",
@@ -239,7 +253,7 @@ def create_server(data_dir: str) -> MCPServer:
                 "note": note.strip(),
                 "writeMode": engine.get_write_mode(),
                 "docs": docs_cards,
-                "paneAlive": (time.monotonic() - pane_bus["lastHeartbeat"]) < 3.5,
+                "paneAlive": (time.monotonic() - pane_bus["lastHeartbeat"]) < 8.0,
             },
         )
 
@@ -408,7 +422,7 @@ def create_server(data_dir: str) -> MCPServer:
         enriched["title"] = ""
         enriched["note"] = note
         enriched["writeMode"] = engine.get_write_mode()
-        enriched["paneAlive"] = (time.monotonic() - pane_bus["lastHeartbeat"]) < 3.5
+        enriched["paneAlive"] = (time.monotonic() - pane_bus["lastHeartbeat"]) < 8.0
         return enriched
 
     @mcp.tool(
@@ -730,7 +744,7 @@ def create_server(data_dir: str) -> MCPServer:
         pane_bus["requestedPath"] = abs_path
         pane_bus["requestedHighlights"] = [int(i) for i in (highlight_paragraphs or [])]
         pane_bus["requestedNote"] = status_note or f"已切换至：{os.path.basename(abs_path)}"
-        pane_alive = (time.monotonic() - pane_bus["lastHeartbeat"]) < 3.5
+        pane_alive = (time.monotonic() - pane_bus["lastHeartbeat"]) < 8.0
         return _ok_result(
             "ok",
             {
