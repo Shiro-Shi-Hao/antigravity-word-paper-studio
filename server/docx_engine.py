@@ -588,6 +588,195 @@ def _append_ooxml_comments(
     return added
 
 
+W14_NS = "http://schemas.microsoft.com/office/word/2010/wordml"
+W15_NS = "http://schemas.microsoft.com/office/word/2012/wordml"
+W16CID_NS = "http://schemas.microsoft.com/office/word/2016/wordml/cid"
+W16CEX_NS = "http://schemas.microsoft.com/office/word/2018/wordml/cex"
+
+
+def _delete_ooxml_comments(
+    path: str,
+    comment_ids: list[str] | None = None,
+    para_indices: list[int] | None = None,
+    delete_all: bool = False,
+) -> dict[str, Any]:
+    """无损删除 Word 原生批注，同步清理 document.xml、comments.xml 及新版 Office 扩展批注节点。"""
+    abs_path = os.path.abspath(path)
+    with zipfile.ZipFile(abs_path, "r") as zin:
+        entries = {name: zin.read(name) for name in zin.namelist()}
+
+    if "word/document.xml" not in entries:
+        raise ValueError("无效的 .docx 文件：缺少 word/document.xml")
+
+    doc_root = etree.fromstring(entries["word/document.xml"])
+    body = doc_root.find(f"{W}body")
+    if body is None:
+        raise ValueError("无效的 .docx 文件：缺少 w:body")
+
+    comments_root = (
+        etree.fromstring(entries["word/comments.xml"])
+        if "word/comments.xml" in entries
+        else None
+    )
+
+    target_ids: set[str] = set()
+    if comment_ids:
+        target_ids.update(str(cid).strip() for cid in comment_ids if str(cid).strip())
+
+    paragraphs = body.findall(f"{W}p")
+    if para_indices:
+        for pidx in para_indices:
+            i = int(pidx)
+            if i < 0 or i >= len(paragraphs):
+                raise IndexError(f"段落索引 #{i} 超出范围（共 {len(paragraphs)} 段）")
+            p_el = paragraphs[i]
+            for tag in (f"{W}commentReference", f"{W}commentRangeStart", f"{W}commentRangeEnd"):
+                for node in p_el.iter(tag):
+                    cid = node.get(f"{W}id")
+                    if cid is not None:
+                        target_ids.add(cid)
+
+    if delete_all:
+        if comments_root is not None:
+            for c in comments_root.findall(f"{W}comment"):
+                cid = c.get(f"{W}id")
+                if cid is not None:
+                    target_ids.add(cid)
+        for tag in (f"{W}commentReference", f"{W}commentRangeStart", f"{W}commentRangeEnd"):
+            for node in doc_root.iter(tag):
+                cid = node.get(f"{W}id")
+                if cid is not None:
+                    target_ids.add(cid)
+
+    if not target_ids:
+        return {"deletedIds": [], "deletedCount": 0, "affectedParagraphs": []}
+
+    # 1. 从 word/comments.xml 删除目标 <w:comment>，并记录其 paraId 以便清理 Office 365 扩展批注表
+    removed_ids: list[str] = []
+    removed_para_ids: set[str] = set()
+    if comments_root is not None:
+        for c in list(comments_root.findall(f"{W}comment")):
+            cid = c.get(f"{W}id")
+            if cid in target_ids:
+                for sub_p in c.findall(f"{W}p"):
+                    pid = sub_p.get(f"{{{W14_NS}}}paraId")
+                    if pid:
+                        removed_para_ids.add(pid)
+                comments_root.remove(c)
+                removed_ids.append(cid)
+        entries["word/comments.xml"] = etree.tostring(
+            comments_root, xml_declaration=True, encoding="UTF-8", standalone=True
+        )
+
+    # 2. 清理 word/document.xml 中的批注起止锚点与引用 run，记录受影响段落
+    affected_paras: set[int] = set()
+    p_index_map = {p_el: idx for idx, p_el in enumerate(paragraphs)}
+
+    def _find_top_para_idx(node: etree._Element) -> int | None:
+        cur = node
+        while cur is not None:
+            if cur in p_index_map:
+                return p_index_map[cur]
+            cur = cur.getparent()
+        return None
+
+    for tag in (f"{W}commentRangeStart", f"{W}commentRangeEnd"):
+        for node in list(doc_root.iter(tag)):
+            cid = node.get(f"{W}id")
+            if cid in target_ids:
+                pidx = _find_top_para_idx(node)
+                if pidx is not None:
+                    affected_paras.add(pidx)
+                parent = node.getparent()
+                if parent is not None:
+                    parent.remove(node)
+
+    for ref in list(doc_root.iter(f"{W}commentReference")):
+        cid = ref.get(f"{W}id")
+        if cid in target_ids:
+            if cid not in removed_ids:
+                removed_ids.append(cid)
+            pidx = _find_top_para_idx(ref)
+            if pidx is not None:
+                affected_paras.add(pidx)
+            run_el = ref.getparent()
+            if run_el is not None and run_el.tag == f"{W}r":
+                run_el.remove(ref)
+                # 若该 run 除 rPr 外不再包含其他可见内容，整体移除避免留下空 run
+                remaining = [ch for ch in run_el if ch.tag != f"{W}rPr"]
+                if not remaining:
+                    run_parent = run_el.getparent()
+                    if run_parent is not None:
+                        run_parent.remove(run_el)
+            elif run_el is not None:
+                run_el.remove(ref)
+
+    entries["word/document.xml"] = etree.tostring(
+        doc_root, xml_declaration=True, encoding="UTF-8", standalone=True
+    )
+
+    # 3. 同步清理 Office 365 扩展批注文件（如存在），避免线程批注残留
+    if removed_para_ids:
+        if "word/commentsExtended.xml" in entries:
+            ext_root = etree.fromstring(entries["word/commentsExtended.xml"])
+            for node in list(ext_root):
+                if node.get(f"{{{W15_NS}}}paraId") in removed_para_ids:
+                    ext_root.remove(node)
+            entries["word/commentsExtended.xml"] = etree.tostring(
+                ext_root, xml_declaration=True, encoding="UTF-8", standalone=True
+            )
+        if "word/commentsIds.xml" in entries:
+            ids_root = etree.fromstring(entries["word/commentsIds.xml"])
+            removed_durable: set[str] = set()
+            for node in list(ids_root):
+                if node.get(f"{{{W16CID_NS}}}paraId") in removed_para_ids:
+                    dur = node.get(f"{{{W16CID_NS}}}durableId")
+                    if dur:
+                        removed_durable.add(dur)
+                    ids_root.remove(node)
+            entries["word/commentsIds.xml"] = etree.tostring(
+                ids_root, xml_declaration=True, encoding="UTF-8", standalone=True
+            )
+            if removed_durable and "word/commentsExtensible.xml" in entries:
+                cex_root = etree.fromstring(entries["word/commentsExtensible.xml"])
+                for node in list(cex_root):
+                    if node.get(f"{{{W16CEX_NS}}}durableId") in removed_durable:
+                        cex_root.remove(node)
+                entries["word/commentsExtensible.xml"] = etree.tostring(
+                    cex_root, xml_declaration=True, encoding="UTF-8", standalone=True
+                )
+
+    if not removed_ids:
+        return {"deletedIds": [], "deletedCount": 0, "affectedParagraphs": []}
+
+    # 4. 原子写回 zip
+    parent = os.path.dirname(abs_path) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".wps_delcmt_", suffix=".docx", dir=parent)
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zout:
+            for name, data in entries.items():
+                zout.writestr(name, data)
+        try:
+            os.replace(tmp_path, abs_path)
+        except PermissionError as exc:
+            raise PermissionError(
+                f"无法删除批注（文件正被 Word/WPS 锁定），请先关闭文件后重试：{abs_path}"
+            ) from exc
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+    return {
+        "deletedIds": removed_ids,
+        "deletedCount": len(removed_ids),
+        "affectedParagraphs": sorted(affected_paras),
+    }
+
+
 class WordStudioEngine:
     """管理文档解析、状态持久化、备份历史、双模式写回与修订处理。"""
 
@@ -1111,6 +1300,39 @@ class WordStudioEngine:
             "addedCount": len(added),
             "addedComments": added,
         }
+
+    def delete_comments(
+        self,
+        path: str,
+        comment_ids: list[str] | None = None,
+        para_indices: list[int] | None = None,
+        delete_all: bool = False,
+    ) -> dict[str, Any]:
+        """删除指定 ID、指定段落或全文全部 Word 原生批注，删除前自动创建备份快照。"""
+        abs_path = os.path.abspath(path)
+        if not os.path.isfile(abs_path):
+            raise FileNotFoundError(f"文件不存在：{abs_path}")
+        if not delete_all and not comment_ids and not para_indices:
+            raise ValueError("请至少提供 comment_ids、para_indices 或将 delete_all 设为 True")
+
+        if delete_all:
+            summary = "清空全文 Word 批注"
+        elif para_indices:
+            p_desc = ", ".join(f"#{i}" for i in para_indices[:4])
+            summary = f"删除段落 {p_desc} 的批注"
+        else:
+            summary = f"删除 {len(comment_ids or [])} 条 Word 批注"
+
+        backup = self.create_backup(abs_path, summary, mode="delete_comment")
+        res = _delete_ooxml_comments(
+            abs_path,
+            comment_ids=comment_ids,
+            para_indices=para_indices,
+            delete_all=delete_all,
+        )
+        res["path"] = abs_path
+        res["backup"] = backup
+        return res
 
     def insert_paragraph(
         self,

@@ -23,7 +23,7 @@ if str(SERVER_DIR) not in sys.path:
 
 from docx_engine import WordStudioEngine  # noqa: E402
 
-APP_URI = "ui://word-paper-studio/app-v131.html"
+APP_URI = "ui://word-paper-studio/app-v140.html"
 CARD_URI = "ui://word-paper-studio/card.html"
 
 PANE_META = {
@@ -481,6 +481,44 @@ def create_server(data_dir: str) -> MCPServer:
             return _err_result(str(exc))
 
     @mcp.tool(
+        name="delete_word_comments",
+        title="删除 Word 段落中的原生批注",
+        description=(
+            "无损删除 .docx 中的 Word 原生批注（自动清理正文锚点与 comments.xml，删除前自动备份快照）。"
+            "支持按 comment_ids（批注 ID 列表）、para_indices（删除指定段落全部批注）或 delete_all=True（清空全文批注）。"
+            "完成后建议调用 open_word_doc 刷新侧边栏。"
+        ),
+        meta=CARD_META,
+    )
+    def delete_word_comments(
+        path: str = "",
+        comment_ids: list[str] | None = None,
+        para_indices: list[int] | None = None,
+        delete_all: bool = False,
+    ) -> types.CallToolResult:
+        target = path.strip() or engine.get_state_summary().get("lastOpenedPath", "")
+        if not target:
+            return _err_result("请提供 .docx 文件路径，或先在侧边栏打开一篇论文。")
+        try:
+            res = engine.delete_comments(
+                target,
+                comment_ids=comment_ids,
+                para_indices=para_indices,
+                delete_all=delete_all,
+            )
+            cnt = res["deletedCount"]
+            if cnt == 0:
+                return _ok_result("未找到匹配的批注，文档未做修改。", _with_card(res["path"], res, [], "未找到匹配的批注"))
+            aff = res.get("affectedParagraphs", [])
+            card_note = f"已删除 {cnt} 条 Word 批注（快照 {res['backup']['id']}），点击卡片在侧边栏查看"
+            return _ok_result(
+                f"已删除 {cnt} 条 Word 原生批注（涉及段落：{', '.join(f'#{i}' for i in aff) or '无'}，快照 ID：`{res['backup']['id']}`）。",
+                _with_card(res["path"], res, aff, card_note),
+            )
+        except Exception as exc:
+            return _err_result(str(exc))
+
+    @mcp.tool(
         name="insert_word_paragraph",
         title="在指定段落前或后插入新段落",
         description=(
@@ -621,6 +659,27 @@ def create_server(data_dir: str) -> MCPServer:
             engine.resolve_paragraph_revisions(path, para_index, action)
             data = engine.parse_document(path)
             data["hasDoc"] = True
+            return _ok_result("ok", data)
+        except Exception as exc:
+            return _err_result(str(exc))
+
+    @mcp.tool(name="app_delete_comments", meta=APP_ONLY_META)
+    def app_delete_comments(
+        path: str,
+        comment_ids: list[str] | None = None,
+        para_indices: list[int] | None = None,
+        delete_all: bool = False,
+    ) -> types.CallToolResult:
+        try:
+            del_res = engine.delete_comments(
+                path,
+                comment_ids=comment_ids,
+                para_indices=para_indices,
+                delete_all=delete_all,
+            )
+            data = engine.parse_document(path)
+            data["hasDoc"] = True
+            data["deletedCount"] = del_res["deletedCount"]
             return _ok_result("ok", data)
         except Exception as exc:
             return _err_result(str(exc))

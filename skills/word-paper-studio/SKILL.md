@@ -21,6 +21,7 @@ description: 在 Antigravity 侧边栏打开、阅读并与用户交互式修改
      - 默认传 `mode="auto"`，自动遵循用户在侧边栏切换的模式（`track_changes` Word 原生修订痕迹 或 `replace` 直接替换原文）；若用户明确指定某种模式，则传对应值。
      - 可在同一项 `edit` 中同时填写 `comment`，在修改正文的同时写入一条 Word 原生批注说明修改理由。
    - 仅写审稿建议不改正文：调用 `add_word_comments(path=..., comments=[{"para_index": ..., "text": "..."}])`。
+   - 删除已处理批注：调用 `delete_word_comments(path=..., comment_ids=[...])`、`para_indices=[...]` 或 `delete_all=True`。
    - 新增段落：调用 `insert_word_paragraph`。
    - 修改表格：调用 `edit_word_table_cell`。
 5. **每次写入后刷新侧边栏高亮**：

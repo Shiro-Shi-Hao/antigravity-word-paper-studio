@@ -47,7 +47,7 @@
 ### 4. 双模式无损写回 + 自动备份防丢稿
 - **Word 原生修订痕迹模式（`track_changes`，推荐）**：基于中英文智能词/字级 Diff 直接生成符合 OOXML 标准的 `<w:del>` 与 `<w:ins>` 修订节点并保留原 `<w:rPr>` 格式。拿回 Microsoft Word / WPS 打开时，AI 的每一处增删改都是可逐条审阅的真实修订痕迹；同时支持在侧边栏直接逐段 **「✓ 接受 / ✕ 拒绝」**。
 - **直接替换模式（`replace`）**：保留段落样式与首段字体格式直接更新正文，并在侧边栏提供本次修改的红绿 Diff 对比。
-- **Word 原生批注（`word/comments.xml`）**：完整写入符合 OOXML 规范的原生批注，可在 Word / WPS 审阅栏与侧边栏同步查看。
+- **Word 原生批注（`word/comments.xml`）**：完整支持写入与无损删除符合 OOXML 规范的原生批注（同步清理正文锚点与 Office 365 扩展批注表），侧边栏可逐条删除、按段清空或二次确认一键清空全文批注。
 - **自动历史快照**：每次写入前自动备份原文件（最多保留 30 个快照），侧边栏点击 **🕘** 随时一键回滚到任意历史版本。
 
 ---
@@ -94,7 +94,7 @@ bash install.sh
 
 ## 工具清单
 
-插件注册了 `word-paper-studio_word_studio` MCP 服务，包含 9 个模型可见工具与 9 个仅 UI 内部调用的 App-only 工具（不占用对话上下文）：
+插件注册了 `word-paper-studio_word_studio` MCP 服务，包含 10 个模型可见工具与 10 个仅 UI 内部调用的 App-only 工具（不占用对话上下文）：
 
 | 工具名 | 作用 |
 | :--- | :--- |
@@ -104,6 +104,7 @@ bash install.sh
 | `search_word_doc` | 按关键词检索段落与表格单元格 |
 | `edit_word_paragraphs` | 批量无损修改段落（支持 `track_changes` / `replace` 及同步写批注，自动附带主对话卡片） |
 | `add_word_comments` | 批量写入符合 OOXML 标准的 Word 原生批注 |
+| `delete_word_comments` | 无损删除指定 ID、指定段落或全文 Word 原生批注（自动留快照） |
 | `insert_word_paragraph` | 在指定段落前/后插入继承样式的新段落 |
 | `edit_word_table_cell` | 修改指定表格单元格文本并保留原有格式 |
 | `restore_word_backup` | 回滚文档到任意历史自动备份快照 |

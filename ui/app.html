@@ -376,10 +376,34 @@
       font-size: 12px;
     }
     .comment-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
       font-size: 10.5px;
       color: var(--warn);
       font-weight: 600;
-      margin-bottom: 1px;
+      margin-bottom: 2px;
+    }
+    .comment-del-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--fg-3);
+      border-radius: 4px;
+      padding: 0 5px;
+      font-size: 10.5px;
+      line-height: 1.5;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .comment-del-btn:hover {
+      color: var(--danger);
+      background: var(--danger-bg);
+      border-color: var(--danger);
+    }
+    .comment-del-btn:disabled {
+      opacity: 0.45;
+      cursor: wait;
     }
 
     /* 手动就地编辑框 */
@@ -795,6 +819,7 @@
       <span class="stat-badge" id="statParas">0 段</span>
       <span class="stat-badge rev" id="statRevs" style="display:none;cursor:pointer;" title="点击仅看含修订/批注段落">0 修订</span>
       <span class="stat-badge cmt" id="statCmts" style="display:none;cursor:pointer;" title="点击仅看含修订/批注段落">0 批注</span>
+      <button class="mini-action no" id="btnClearAllComments" style="display:none;" title="删除当前文档全部 Word 批注（删除前自动留备份快照）">清空批注</button>
       <label style="display:inline-flex;align-items:center;gap:3px;cursor:pointer;">
         <input type="checkbox" id="chkOnlyMarked" style="margin:0;accent-color:var(--accent);" />
         <span>仅看修订/批注</span>
@@ -957,6 +982,7 @@
       statParas: $("statParas"),
       statRevs: $("statRevs"),
       statCmts: $("statCmts"),
+      btnClearAllComments: $("btnClearAllComments"),
       chkOnlyMarked: $("chkOnlyMarked"),
       searchInput: $("searchInput"),
       outlineDrawer: $("outlineDrawer"),
@@ -1266,8 +1292,11 @@
       if (st.commentCount > 0) {
         els.statCmts.style.display = "inline-flex";
         els.statCmts.textContent = `${st.commentCount} 批注`;
+        els.btnClearAllComments.style.display = "inline-flex";
+        resetClearAllBtn();
       } else {
         els.statCmts.style.display = "none";
+        els.btnClearAllComments.style.display = "none";
       }
 
       renderOutline();
@@ -1612,15 +1641,47 @@
               body.appendChild(tags);
             }
 
-            // Word 原生批注列表
+            // Word 原生批注列表（支持单条删除与本段清空）
             if (blk.comments && blk.comments.length > 0) {
               const clist = document.createElement("div");
               clist.className = "comments-list";
               for (const c of blk.comments) {
                 const card = document.createElement("div");
                 card.className = "comment-card";
-                card.innerHTML = `<div class="comment-head">💬 批注 · ${escapeHtml(c.author || "审阅者")}</div><div>${escapeHtml(c.text)}</div>`;
+                const head = document.createElement("div");
+                head.className = "comment-head";
+                head.innerHTML = `<span>💬 批注 #${escapeHtml(c.id)} · ${escapeHtml(c.author || "审阅者")}</span>`;
+                const delBtn = document.createElement("button");
+                delBtn.className = "comment-del-btn";
+                delBtn.textContent = "✕ 删除";
+                delBtn.title = "删除此条 Word 批注（自动留存备份快照）";
+                delBtn.onclick = async (e) => {
+                  e.stopPropagation();
+                  delBtn.disabled = true;
+                  delBtn.textContent = "删除中...";
+                  await deleteComments({ commentIds: [String(c.id)], paraIndex: idx });
+                };
+                head.appendChild(delBtn);
+                const cbody = document.createElement("div");
+                cbody.textContent = c.text;
+                card.appendChild(head);
+                card.appendChild(cbody);
                 clist.appendChild(card);
+              }
+              if (blk.comments.length > 1) {
+                const clearRow = document.createElement("div");
+                clearRow.style.cssText = "display:flex;justify-content:flex-end;margin-top:2px;";
+                const clearParaBtn = document.createElement("button");
+                clearParaBtn.className = "mini-action no";
+                clearParaBtn.textContent = `清空本段 ${blk.comments.length} 条批注`;
+                clearParaBtn.onclick = async (e) => {
+                  e.stopPropagation();
+                  clearParaBtn.disabled = true;
+                  clearParaBtn.textContent = "清空中...";
+                  await deleteComments({ paraIndices: [idx], paraIndex: idx });
+                };
+                clearRow.appendChild(clearParaBtn);
+                clist.appendChild(clearRow);
               }
               body.appendChild(clist);
             }
@@ -1720,6 +1781,49 @@
         showToast("操作失败：" + err.message, 3500);
       }
     }
+
+    let clearAllArmed = false;
+    let clearAllTimer = null;
+    function resetClearAllBtn() {
+      clearAllArmed = false;
+      clearTimeout(clearAllTimer);
+      els.btnClearAllComments.textContent = "清空批注";
+      els.btnClearAllComments.disabled = false;
+    }
+
+    async function deleteComments({ commentIds = null, paraIndices = null, deleteAll = false, paraIndex = null }) {
+      if (!state.doc?.path) return;
+      try {
+        const args = { path: state.doc.path, delete_all: Boolean(deleteAll) };
+        if (commentIds) args.comment_ids = commentIds;
+        if (paraIndices) args.para_indices = paraIndices;
+        const updated = await callAppTool("app_delete_comments", args);
+        if (paraIndex !== null) state.highlightParas = new Set([paraIndex]);
+        applyDocData(updated);
+        const cnt = updated.deletedCount ?? 0;
+        showToast(cnt > 0 ? `已删除 ${cnt} 条批注（已自动保存快照）` : "未找到可删除的批注");
+      } catch (err) {
+        showToast("删除批注失败：" + err.message, 3500);
+        renderDocument();
+        resetClearAllBtn();
+      }
+    }
+
+    els.btnClearAllComments.onclick = async () => {
+      if (!state.doc?.path) return;
+      if (!clearAllArmed) {
+        clearAllArmed = true;
+        els.btnClearAllComments.textContent = "确认清空全部？";
+        clearTimeout(clearAllTimer);
+        clearAllTimer = setTimeout(resetClearAllBtn, 4500);
+        return;
+      }
+      clearAllArmed = false;
+      clearTimeout(clearAllTimer);
+      els.btnClearAllComments.disabled = true;
+      els.btnClearAllComments.textContent = "清空中...";
+      await deleteComments({ deleteAll: true });
+    };
 
     function getSelectedParagraphObjects() {
       if (!state.doc) return [];
